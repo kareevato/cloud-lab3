@@ -39,6 +39,10 @@ curl -H "x-api-key: $API_KEY" "$API_URL/sensors/temp-lviv-01/history?from=2026-1
 
 ![history](public/get_temp_history.png)
 
+Виклик функції `history` напряму, з тестовою подією:
+
+![history lambda](public/lambda_exampl_history_trigger.png)
+
 ## Як функція підключається до бази
 
 База в приватній мережі, з інтернету до неї не дістатись. Функції `processor` і `history` запущені в тій самій мережі,

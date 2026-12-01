@@ -22,6 +22,10 @@ sequenceDiagram
 
 ![cam](public/cam_result_url.png)
 
+Той самий запит з параметрами `from` і `to`:
+
+![cam from to](public/cam_result_with_url_from_to_param.png)
+
 Знімок, відкритий за `image_url`:
 
 ![snapshot](public/camera_snapshot.png)
