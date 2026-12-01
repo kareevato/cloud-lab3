@@ -21,10 +21,3 @@ npm ci
 source ../scripts/env.sh
 npm run dev
 ```
-
-## Перевірка без хмари
-
-```bash
-npm run receiver                                              # локальний приймач
-API_URL=http://localhost:8080 API_KEY=local-key npm run dev   # в іншому терміналі
-```

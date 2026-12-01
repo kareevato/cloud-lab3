@@ -3,28 +3,35 @@
 ```mermaid
 flowchart LR
     EMU[Емулятор] -- POST /ingest --> API[API Gateway]
-    API -- SendMessage --> SQS[[SQS]]
+    API --> SQS[[SQS]]
     SQS --> PROC[λ processor]
     SQS -. 3 невдалі спроби .-> DLQ[[DLQ]]
-    PROC --> RDS[(RDS PostgreSQL)]
+    PROC --> RDS[(PostgreSQL)]
     PROC --> DDB[(DynamoDB)]
-    EMU -- POST /uploads --> API --> UPL[λ upload-url]
-    EMU -. PUT знімка .-> S3[(S3)]
-    CLIENT[curl] -- GET /history --> API --> HIST[λ history]
+    EMU -- POST /uploads --> UPL[λ upload-url]
+    EMU -. знімок .-> S3[(S3)]
+    CLIENT[curl] -- GET /history --> HIST[λ history]
     HIST --> RDS
     HIST --> DDB
 ```
 
-- **Емулятор** (`emulator/`): три датчики (температура, вологість, освітленість) і камера. Працює локально або в Docker.
-- **API Gateway (REST API):** приймач. Перевіряє ключ `x-api-key`, валідує JSON і сам кладе повідомлення в SQS, без функції.
-- **SQS:** черга між прийомом і обробкою. Повідомлення, які не вдалося обробити 3 рази, переходять у DLQ.
-- **processor:** функція з тригером від черги. Обробляє вимірювання і записує їх у RDS і DynamoDB.
-- **history:** повертає історію датчика.
-- **upload-url:** видає камері посилання для завантаження знімка в S3.
-- **db-query:** допоміжна функція, щоб подивитись вміст бази (сама база закрита від інтернету).
-- **RDS PostgreSQL:** оброблені дані. **DynamoDB:** сирі. **S3:** знімки камери.
+Емулятор — це три датчики (температура, вологість, освітленість) і камера. Він шле вимірювання на API Gateway.
 
-RDS і функції, яким потрібна база, сидять у приватній мережі без виходу в інтернет. До DynamoDB і S3 вони ходять через VPC endpoints.
+API Gateway перевіряє ключ і формат повідомлення і сам кладе його в чергу SQS, без жодної функції.
 
-![lambda](public/lambda.png)
-![sqs](public/sqs.png)
+Функція processor бере повідомлення з черги, перевіряє їх і записує в PostgreSQL (оброблені дані) і DynamoDB (сирі дані). Те, що не вдалося обробити тричі, переходить у DLQ.
+
+Функція history повертає історію датчика. Функція upload-url дає камері посилання, щоб завантажити знімок у S3.
+
+База і функції, які з нею працюють, знаходяться в закритій мережі без інтернету.
+
+Функції в AWS:
+
+```
+$ aws lambda list-functions --query "Functions[?starts_with(FunctionName, 'cloud-lab3')].FunctionName"
+cloud-lab3-upload-url
+cloud-lab3-processor
+cloud-lab3-history
+```
+
+Processor отримує з черги пачки по 10 повідомлень, одночасно працює не більше 3 копій.

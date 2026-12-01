@@ -17,7 +17,7 @@ resource "aws_api_gateway_model" "measurement" {
     required             = ["sensor_id", "sensor_type", "value", "unit", "location", "measured_at"]
     additionalProperties = false
     properties = {
-      sensor_id   = { type = "string", minLength = 1, maxLength = 64 }
+      sensor_id   = { type = "string", pattern = "^[A-Za-z0-9_.-]{1,64}$" }
       sensor_type = { type = "string", enum = ["temperature", "humidity", "illuminance", "camera"] }
       value       = { type = "number" }
       unit        = { type = "string", minLength = 1, maxLength = 16 }
@@ -34,7 +34,7 @@ resource "aws_api_gateway_model" "measurement" {
         type    = "string"
         pattern = "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?(Z|\\+00:00)$"
       }
-      object_key = { type = "string", pattern = "^camera/" }
+      object_key = { type = "string", pattern = "^camera/", maxLength = 256 }
     }
   })
 }

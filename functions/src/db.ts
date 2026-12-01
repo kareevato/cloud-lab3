@@ -1,11 +1,19 @@
 import pg from "pg";
+import { GetParameterCommand, SSMClient } from "@aws-sdk/client-ssm";
+
+const ssm = new SSMClient({});
+
+const getPassword = async () => {
+  const res = await ssm.send(new GetParameterCommand({ Name: process.env.DB_PASSWORD_PARAM, WithDecryption: true }));
+  return res.Parameter!.Value!;
+};
 
 const pool = new pg.Pool({
   host: process.env.DB_HOST,
   port: Number(process.env.DB_PORT ?? 5432),
   database: process.env.DB_NAME,
   user: process.env.DB_USER,
-  password: process.env.DB_PASSWORD,
+  password: getPassword,
   ssl: { rejectUnauthorized: true },
   max: 1,
   idleTimeoutMillis: 60_000,
@@ -13,6 +21,8 @@ const pool = new pg.Pool({
 });
 
 const SCHEMA = `
+BEGIN;
+SELECT pg_advisory_xact_lock(3003);
 CREATE TABLE IF NOT EXISTS measurements (
   id           BIGSERIAL PRIMARY KEY,
   sensor_id    TEXT             NOT NULL,
@@ -32,11 +42,21 @@ CREATE TABLE IF NOT EXISTS measurements (
   CONSTRAINT measurements_sensor_time_uq UNIQUE (sensor_id, measured_at)
 );
 CREATE INDEX IF NOT EXISTS measurements_type_status_idx ON measurements (sensor_type, status, measured_at DESC);
+COMMIT;
 `;
 
-let schemaReady: Promise<void> | null = null;
+let schemaReady = false;
 
-export const ensureSchema = () => (schemaReady ??= pool.query(SCHEMA).then(() => undefined));
+export const ensureSchema = async () => {
+  if (schemaReady) return;
+  try {
+    await pool.query(SCHEMA);
+  } catch (err) {
+    await pool.query("ROLLBACK").catch(() => {});
+    throw err;
+  }
+  schemaReady = true;
+};
 
 export const query = async <T extends pg.QueryResultRow>(sql: string, params: unknown[] = []) => {
   await ensureSchema();
@@ -67,24 +87,16 @@ export const previousValue = async (sensorId: string, before: string): Promise<n
   return res.rows[0]?.value ?? null;
 };
 
-const COLUMNS = [
-  "sensor_id", "sensor_type", "value", "unit", "raw_value", "raw_unit",
-  "lat", "lon", "measured_at", "status", "delta", "object_key", "message_id",
-] as const;
-
-export const insertMeasurements = async (rows: Row[]): Promise<number> => {
-  if (rows.length === 0) return 0;
-  const values: unknown[] = [];
-  const tuples = rows.map((row, i) => {
-    COLUMNS.forEach((c) => values.push(row[c]));
-    return `(${COLUMNS.map((_, j) => `$${i * COLUMNS.length + j + 1}`).join(", ")})`;
-  });
+export const insertMeasurement = async (row: Row): Promise<boolean> => {
   const res = await query(
-    `INSERT INTO measurements (${COLUMNS.join(", ")}) VALUES ${tuples.join(", ")}
+    `INSERT INTO measurements (sensor_id, sensor_type, value, unit, raw_value, raw_unit,
+                               lat, lon, measured_at, status, delta, object_key, message_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
      ON CONFLICT (sensor_id, measured_at) DO NOTHING`,
-    values,
+    [row.sensor_id, row.sensor_type, row.value, row.unit, row.raw_value, row.raw_unit,
+     row.lat, row.lon, row.measured_at, row.status, row.delta, row.object_key, row.message_id],
   );
-  return res.rowCount ?? 0;
+  return res.rowCount === 1;
 };
 
 export const history = async (sensorId: string, from: string, to: string, limit: number) => {

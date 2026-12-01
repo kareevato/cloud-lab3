@@ -48,6 +48,28 @@ resource "aws_security_group" "lambda" {
     protocol        = "tcp"
     prefix_list_ids = [for e in aws_vpc_endpoint.gateway : e.prefix_list_id]
   }
+
+  egress {
+    description = "HTTPS to the SSM interface endpoint"
+    from_port   = 443
+    to_port     = 443
+    protocol    = "tcp"
+    cidr_blocks = [aws_vpc.main.cidr_block]
+  }
+}
+
+resource "aws_security_group" "endpoints" {
+  name        = "${local.name}-endpoints"
+  description = "Interface VPC endpoints"
+  vpc_id      = aws_vpc.main.id
+
+  ingress {
+    description = "HTTPS from inside VPC"
+    from_port   = 443
+    to_port     = 443
+    protocol    = "tcp"
+    cidr_blocks = [aws_vpc.main.cidr_block]
+  }
 }
 
 resource "aws_security_group" "db" {

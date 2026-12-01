@@ -62,12 +62,14 @@ export const handler = async (event: APIGatewayProxyEvent): Promise<APIGatewayPr
       ? await history(sensorId, from.toISOString(), to.toISOString(), limit)
       : await fromDynamo(sensorId, from.toISOString(), to.toISOString(), limit);
 
-  for (const item of items) {
-    if (typeof item.object_key === "string") {
-      item.image_url = await getSignedUrl(s3, new GetObjectCommand({ Bucket: BUCKET, Key: item.object_key }), { expiresIn: READ_URL_TTL });
-    } else {
-      delete item.object_key;
-    }
-  }
+  await Promise.all(
+    items.map(async (item) => {
+      if (typeof item.object_key === "string") {
+        item.image_url = await getSignedUrl(s3, new GetObjectCommand({ Bucket: BUCKET, Key: item.object_key }), { expiresIn: READ_URL_TTL });
+      } else {
+        delete item.object_key;
+      }
+    }),
+  );
   return json(200, items);
 };

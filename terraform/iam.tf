@@ -42,8 +42,17 @@ data "aws_iam_policy_document" "fn" {
     for_each = each.key == "processor" ? [1] : []
     content {
       sid       = "WriteRaw"
-      actions   = ["dynamodb:PutItem", "dynamodb:BatchWriteItem"]
+      actions   = ["dynamodb:PutItem"]
       resources = [aws_dynamodb_table.raw.arn]
+    }
+  }
+
+  dynamic "statement" {
+    for_each = each.value.vpc ? [1] : []
+    content {
+      sid       = "ReadDbPassword"
+      actions   = ["ssm:GetParameter"]
+      resources = [aws_ssm_parameter.db_password.arn]
     }
   }
 

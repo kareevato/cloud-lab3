@@ -6,7 +6,7 @@ locals {
     DB_PORT             = tostring(aws_db_instance.postgres.port)
     DB_NAME             = aws_db_instance.postgres.db_name
     DB_USER             = aws_db_instance.postgres.username
-    DB_PASSWORD         = random_password.db.result
+    DB_PASSWORD_PARAM   = aws_ssm_parameter.db_password.name
     NODE_EXTRA_CA_CERTS = "/var/runtime/ca-cert.pem"
   }
 
@@ -35,11 +35,6 @@ locals {
         BUCKET         = aws_s3_bucket.camera.bucket
         UPLOAD_URL_TTL = tostring(var.upload_url_ttl)
       }
-    }
-    db-query = {
-      timeout = 10
-      vpc     = true
-      env     = local.db_env
     }
   }
 }

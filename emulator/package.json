@@ -7,8 +7,7 @@
   "scripts": {
     "build": "tsc",
     "start": "node dist/index.js",
-    "dev": "tsc && node dist/index.js",
-    "receiver": "tsc && node dist/local-receiver.js"
+    "dev": "tsc && node dist/index.js"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

@@ -1,7 +1,7 @@
 import { build } from "esbuild";
 import { rmSync } from "node:fs";
 
-const functions = ["processor", "history", "upload-url", "db-query"];
+const functions = ["processor", "history", "upload-url"];
 
 rmSync("dist", { recursive: true, force: true });
 

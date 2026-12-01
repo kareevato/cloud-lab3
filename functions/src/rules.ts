@@ -11,75 +11,78 @@ export interface Measurement {
   object_key?: string;
 }
 
-export interface Processed {
+export interface Result {
   value: number;
   unit: string;
   status: Status;
   delta: number | null;
 }
 
-export class InvalidMeasurement extends Error {}
-
-export interface Context {
-  objectSize(key: string): Promise<number>;
-}
-
-type Rule = (m: Measurement, previous: number | null, ctx: Context) => Promise<Processed>;
+export const MAX_IMAGE_BYTES = 1024 * 1024;
 
 const round = (v: number) => Math.round(v * 1000) / 1000;
 
-const evaluate = (value: number, unit: string, previous: number | null, min: number, max: number, maxJump: number): Processed => {
+const check = (value: number, unit: string, previous: number | null, min: number, max: number, maxJump: number): Result => {
   const delta = previous === null ? null : round(value - previous);
   let status: Status = "ok";
-  if (value < min || value > max) status = "out_of_range";
-  else if (delta !== null && Math.abs(delta) > maxJump) status = "anomaly";
+  if (value < min || value > max) {
+    status = "out_of_range";
+  } else if (delta !== null && Math.abs(delta) > maxJump) {
+    status = "anomaly";
+  }
   return { value, unit, status, delta };
 };
 
-const temperatureToC: Record<string, (v: number) => number> = {
-  "°C": (v) => v,
-  C: (v) => v,
-  "°F": (v) => ((v - 32) * 5) / 9,
-  F: (v) => ((v - 32) * 5) / 9,
-  K: (v) => v - 273.15,
+const toCelsius = (value: number, unit: string) => {
+  if (unit === "°C" || unit === "C") return value;
+  if (unit === "°F" || unit === "F") return ((value - 32) * 5) / 9;
+  if (unit === "K") return value - 273.15;
+  throw new Error(`unknown temperature unit "${unit}"`);
 };
 
-const humidityToPercent: Record<string, (v: number) => number> = {
-  "%": (v) => v,
-  "%RH": (v) => v,
-  ratio: (v) => v * 100,
+const toPercent = (value: number, unit: string) => {
+  if (unit === "%" || unit === "%RH") return value;
+  if (unit === "ratio") return value * 100;
+  throw new Error(`unknown humidity unit "${unit}"`);
 };
 
-const illuminanceToLux: Record<string, number> = { lx: 1, lux: 1, klx: 1000, fc: 10.764 };
-
-const convert = <T>(table: Record<string, T>, m: Measurement): T => {
-  const conversion = table[m.unit];
-  if (conversion === undefined) throw new InvalidMeasurement(`unknown ${m.sensor_type} unit "${m.unit}"`);
-  return conversion;
+const toLux = (value: number, unit: string) => {
+  if (unit === "lx" || unit === "lux") return value;
+  if (unit === "klx") return value * 1000;
+  if (unit === "fc") return value * 10.764;
+  throw new Error(`unknown illuminance unit "${unit}"`);
 };
 
-export const MAX_IMAGE_BYTES = 1024 * 1024;
+const processTemperature = (m: Measurement, previous: number | null) => {
+  const celsius = round(toCelsius(m.value, m.unit));
+  return check(celsius, "°C", previous, -40, 85, 5);
+};
 
-export const rules: Record<SensorType, Rule> = {
-  temperature: async (m, prev) => evaluate(round(convert(temperatureToC, m)(m.value)), "°C", prev, -40, 85, 5),
+const processHumidity = (m: Measurement, previous: number | null) => {
+  const percent = round(toPercent(m.value, m.unit));
+  return check(percent, "%", previous, 0, 100, 10);
+};
 
-  humidity: async (m, prev) => evaluate(round(convert(humidityToPercent, m)(m.value)), "%", prev, 0, 100, 10),
+const processIlluminance = (m: Measurement, previous: number | null) => {
+  const lux = round(toLux(m.value, m.unit));
+  const maxJump = previous === null ? Infinity : Math.max(100, Math.abs(previous) * 0.5);
+  return check(lux, "lx", previous, 0, 120_000, maxJump);
+};
 
-  illuminance: async (m, prev) => {
-    const lux = round(m.value * convert(illuminanceToLux, m));
-    const maxJump = prev === null ? Infinity : Math.max(100, Math.abs(prev) * 0.5);
-    return evaluate(lux, "lx", prev, 0, 120_000, maxJump);
-  },
+const processCamera = (m: Measurement, previous: number | null, imageSize: number) => {
+  return check(imageSize, "bytes", previous, 1, MAX_IMAGE_BYTES, Infinity);
+};
 
-  camera: async (m, prev, ctx) => {
-    if (!m.object_key) throw new InvalidMeasurement("camera message without object_key");
-    const size = await ctx.objectSize(m.object_key);
-    return evaluate(size, "bytes", prev, 1, MAX_IMAGE_BYTES, Infinity);
-  },
+export const processMeasurement = (m: Measurement, previous: number | null, imageSize: number): Result => {
+  if (m.sensor_type === "temperature") return processTemperature(m, previous);
+  if (m.sensor_type === "humidity") return processHumidity(m, previous);
+  if (m.sensor_type === "illuminance") return processIlluminance(m, previous);
+  if (m.sensor_type === "camera") return processCamera(m, previous, imageSize);
+  throw new Error(`unknown sensor_type "${m.sensor_type}"`);
 };
 
 export const normalizeTime = (iso: string): string => {
   const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) throw new InvalidMeasurement(`invalid measured_at "${iso}"`);
+  if (Number.isNaN(date.getTime())) throw new Error(`invalid measured_at "${iso}"`);
   return date.toISOString();
 };

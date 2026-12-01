@@ -39,4 +39,3 @@ cd emulator && npm ci && npm run dev
 
 Після здачі: `terraform -chdir=terraform destroy`.
 
-![terraform output](docs/public/terraform_output.png)
