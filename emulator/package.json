@@ -1,0 +1,17 @@
+{
+  "name": "cloud-lab3-emulator",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Емулятор IoT-датчиків для лабораторної роботи 3",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "dev": "tsc && node dist/index.js",
+    "receiver": "tsc && node dist/local-receiver.js"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.0"
+  }
+}
