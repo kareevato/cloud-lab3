@@ -13,7 +13,7 @@ emulator/     емулятор датчиків (TypeScript) + Dockerfile
 functions/    Lambda-функції (TypeScript)
 terraform/    інфраструктура
 scripts/      розгортання і перевірка
-docs/         документація, docs/public — скріни
+docs/         документація, docs/public — скріни з консолі AWS
 ```
 
 ## Документація

@@ -4,6 +4,8 @@
 
 MySQL 8.4 в Amazon RDS, найменший сервер db.t4g.micro з диском 20 ГБ. База зашифрована і закрита від інтернету.
 
+![база MySQL в RDS](public/rds_mysql.jpg)
+
 ## Таблиця
 
 Усі вимірювання лежать в одній таблиці measurements (functions/src/db.ts). Поля:

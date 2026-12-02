@@ -42,6 +42,10 @@ cloud-lab3-processor
 cloud-lab3-upload-url
 ```
 
+Ті самі функції в консолі Lambda:
+
+![функції Lambda](public/lambda_functions.jpg)
+
 ## Шлях даних
 
 1. Емулятор шле вимірювання на POST /ingest.
