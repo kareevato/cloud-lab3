@@ -28,6 +28,24 @@
 
 Зайві поля не дозволені: повідомлення з невідомим полем відхиляється.
 
+## Приклад запиту
+
+```
+curl -X POST "$API_URL/ingest" \
+  -H "x-api-key: $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"sensor_id":"temp-lviv-01","sensor_type":"temperature","value":4.2,"unit":"°C",
+       "location":{"lat":49.8397,"lon":24.0297},"measured_at":"2026-12-02T22:34:26.000Z"}'
+```
+
+Відповідь:
+
+```
+{"message_id":"91ea572a-a491-4acb-8f4a-c547e963e147"}   202
+```
+
+Адресу API і ключ дає команда source scripts/env.sh.
+
 ## Що робить функція ingest
 
 1. Порівнює заголовок x-api-key з ключем із SSM. Ключ вона читає один раз і запам'ятовує, поки живе копія функції.

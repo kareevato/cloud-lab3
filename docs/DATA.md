@@ -48,12 +48,42 @@ GET /sensors/{sensor_id}/history?from=...&to=...&limit=...
 
 Записи йдуть від нових до старих. Неправильні параметри дають 400 з поясненням.
 
-Приклад (час, значення, статус, різниця з попереднім):
+Приклад запиту:
 
 ```
-$ curl -H "x-api-key: $API_KEY" "$API_URL/sensors/temp-lviv-01/history?limit=2"
-2026-12-02T22:06:25.607Z  3.1 °C  ok  0.09
-2026-12-02T22:06:25.557Z  3.01 °C  ok  -0.14
+curl -H "x-api-key: $API_KEY" \
+  "$API_URL/sensors/temp-lviv-01/history?from=2026-12-02T22:30:00Z&to=2026-12-02T23:00:00Z&limit=2"
+```
+
+Відповідь — масив від нового до старого. value і unit — після перерахунку, raw_value і raw_unit — що прислав датчик, delta — різниця з попереднім значенням:
+
+```json
+[
+  {
+    "sensor_id": "temp-lviv-01",
+    "sensor_type": "temperature",
+    "value": 4.5,
+    "unit": "°C",
+    "raw_value": 4.5,
+    "raw_unit": "°C",
+    "status": "ok",
+    "delta": 0.3,
+    "location": { "lat": 49.8397, "lon": 24.0297 },
+    "measured_at": "2026-12-02T22:34:49.000Z"
+  },
+  {
+    "sensor_id": "temp-lviv-01",
+    "sensor_type": "temperature",
+    "value": 4.2,
+    "unit": "°C",
+    "raw_value": 4.2,
+    "raw_unit": "°C",
+    "status": "ok",
+    "delta": 1.1,
+    "location": { "lat": 49.8397, "lon": 24.0297 },
+    "measured_at": "2026-12-02T22:34:26.000Z"
+  }
+]
 ```
 
 ## Як функції підключаються до бази

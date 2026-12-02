@@ -1,5 +1,20 @@
 # Обробка даних
 
+## Потік даних
+
+```mermaid
+flowchart LR
+    EMU[Емулятор] -- POST /ingest --> API[API Gateway]
+    API --> ING[λ ingest]
+    ING -- 202 --> EMU
+    ING --> SQS[[SQS]]
+    SQS -- пачка до 10 --> PROC[λ processor]
+    PROC -- попереднє значення --> DB[(MySQL)]
+    PROC -- сире повідомлення --> DDB[(DynamoDB)]
+    PROC -- оброблене --> DB
+    SQS -. 3 невдалі спроби .-> DLQ[[DLQ]]
+```
+
 ## Як це працює
 
 Функція processor отримує з черги до 10 повідомлень за раз і обробляє їх по одному (functions/src/processor.ts):
