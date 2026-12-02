@@ -1,67 +1,60 @@
-import pg from "pg";
+import mysql from "mysql2/promise";
 import { GetParameterCommand, SSMClient } from "@aws-sdk/client-ssm";
 
 const ssm = new SSMClient({});
 
-const getPassword = async () => {
-  const res = await ssm.send(new GetParameterCommand({ Name: process.env.DB_PASSWORD_PARAM, WithDecryption: true }));
-  return res.Parameter!.Value!;
-};
-
-const pool = new pg.Pool({
-  host: process.env.DB_HOST,
-  port: Number(process.env.DB_PORT ?? 5432),
-  database: process.env.DB_NAME,
-  user: process.env.DB_USER,
-  password: getPassword,
-  ssl: { rejectUnauthorized: true },
-  max: 1,
-  idleTimeoutMillis: 60_000,
-  connectionTimeoutMillis: 5_000,
-});
-
 const SCHEMA = `
-BEGIN;
-SELECT pg_advisory_xact_lock(3003);
 CREATE TABLE IF NOT EXISTS measurements (
-  id           BIGSERIAL PRIMARY KEY,
-  sensor_id    TEXT             NOT NULL,
-  sensor_type  TEXT             NOT NULL CHECK (sensor_type IN ('temperature', 'humidity', 'illuminance', 'camera')),
-  value        DOUBLE PRECISION NOT NULL,
-  unit         TEXT             NOT NULL,
-  raw_value    DOUBLE PRECISION NOT NULL,
-  raw_unit     TEXT             NOT NULL,
-  lat          DOUBLE PRECISION NOT NULL,
-  lon          DOUBLE PRECISION NOT NULL,
-  measured_at  TIMESTAMPTZ      NOT NULL,
-  status       TEXT             NOT NULL CHECK (status IN ('ok', 'out_of_range', 'anomaly')),
-  delta        DOUBLE PRECISION,
-  object_key   TEXT,
-  message_id   TEXT             NOT NULL,
-  processed_at TIMESTAMPTZ      NOT NULL DEFAULT now(),
-  CONSTRAINT measurements_sensor_time_uq UNIQUE (sensor_id, measured_at)
-);
-CREATE INDEX IF NOT EXISTS measurements_type_status_idx ON measurements (sensor_type, status, measured_at DESC);
-COMMIT;
-`;
+  id           BIGINT AUTO_INCREMENT PRIMARY KEY,
+  sensor_id    VARCHAR(64)  NOT NULL,
+  sensor_type  ENUM('temperature', 'humidity', 'illuminance', 'camera') NOT NULL,
+  value        DOUBLE       NOT NULL,
+  unit         VARCHAR(16)  NOT NULL,
+  raw_value    DOUBLE       NOT NULL,
+  raw_unit     VARCHAR(16)  NOT NULL,
+  lat          DOUBLE       NOT NULL,
+  lon          DOUBLE       NOT NULL,
+  measured_at  DATETIME(3)  NOT NULL,
+  status       ENUM('ok', 'out_of_range', 'anomaly') NOT NULL,
+  delta        DOUBLE       NULL,
+  object_key   VARCHAR(256) NULL,
+  message_id   VARCHAR(64)  NOT NULL,
+  processed_at DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  UNIQUE KEY measurements_sensor_time_uq (sensor_id, measured_at),
+  KEY measurements_type_status_idx (sensor_type, status, measured_at)
+)`;
 
-let schemaReady = false;
+// Connect once per Lambda container: read the password from SSM, create the table if it is missing.
+const connect = async () => {
+  const res = await ssm.send(new GetParameterCommand({ Name: process.env.DB_PASSWORD_PARAM, WithDecryption: true }));
+  const pool = mysql.createPool({
+    host: process.env.DB_HOST,
+    port: Number(process.env.DB_PORT ?? 3306),
+    database: process.env.DB_NAME,
+    user: process.env.DB_USER,
+    password: res.Parameter!.Value!,
+    ssl: { rejectUnauthorized: true },
+    connectionLimit: 1,
+    connectTimeout: 5_000,
+    dateStrings: true,
+  });
+  await pool.query(SCHEMA);
+  return pool;
+};
 
-export const ensureSchema = async () => {
-  if (schemaReady) return;
-  try {
-    await pool.query(SCHEMA);
-  } catch (err) {
-    await pool.query("ROLLBACK").catch(() => {});
+let ready: Promise<mysql.Pool> | undefined;
+
+const getPool = () => {
+  ready ??= connect().catch((err) => {
+    ready = undefined;
     throw err;
-  }
-  schemaReady = true;
+  });
+  return ready;
 };
 
-export const query = async <T extends pg.QueryResultRow>(sql: string, params: unknown[] = []) => {
-  await ensureSchema();
-  return pool.query<T>(sql, params);
-};
+// MySQL DATETIME has no time zone: we always store UTC as "2026-12-01 10:00:00.000".
+const toMysqlTime = (iso: string) => iso.slice(0, 23).replace("T", " ");
+const toIsoTime = (value: string) => `${value.replace(" ", "T")}Z`;
 
 export interface Row {
   sensor_id: string;
@@ -80,36 +73,46 @@ export interface Row {
 }
 
 export const previousValue = async (sensorId: string, before: string): Promise<number | null> => {
-  const res = await query<{ value: number }>(
-    `SELECT value FROM measurements WHERE sensor_id = $1 AND measured_at < $2 ORDER BY measured_at DESC LIMIT 1`,
-    [sensorId, before],
+  const pool = await getPool();
+  const [rows] = await pool.query<mysql.RowDataPacket[]>(
+    `SELECT value FROM measurements WHERE sensor_id = ? AND measured_at < ? ORDER BY measured_at DESC LIMIT 1`,
+    [sensorId, toMysqlTime(before)],
   );
-  return res.rows[0]?.value ?? null;
+  return rows[0]?.value ?? null;
 };
 
+// Returns false when this sensor already has a row with the same measured_at (duplicate message).
 export const insertMeasurement = async (row: Row): Promise<boolean> => {
-  const res = await query(
-    `INSERT INTO measurements (sensor_id, sensor_type, value, unit, raw_value, raw_unit,
-                               lat, lon, measured_at, status, delta, object_key, message_id)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
-     ON CONFLICT (sensor_id, measured_at) DO NOTHING`,
-    [row.sensor_id, row.sensor_type, row.value, row.unit, row.raw_value, row.raw_unit,
-     row.lat, row.lon, row.measured_at, row.status, row.delta, row.object_key, row.message_id],
-  );
-  return res.rowCount === 1;
+  const pool = await getPool();
+  try {
+    await pool.query(
+      `INSERT INTO measurements (sensor_id, sensor_type, value, unit, raw_value, raw_unit,
+                                 lat, lon, measured_at, status, delta, object_key, message_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [row.sensor_id, row.sensor_type, row.value, row.unit, row.raw_value, row.raw_unit,
+       row.lat, row.lon, toMysqlTime(row.measured_at), row.status, row.delta, row.object_key, row.message_id],
+    );
+    return true;
+  } catch (err) {
+    if ((err as { code?: string }).code === "ER_DUP_ENTRY") return false;
+    throw err;
+  }
 };
 
 export const history = async (sensorId: string, from: string, to: string, limit: number) => {
-  const res = await query(
-    `SELECT sensor_id, sensor_type, value, unit, raw_value, raw_unit,
-            json_build_object('lat', lat, 'lon', lon) AS location,
-            to_char(measured_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS measured_at,
-            status, delta, object_key
+  const pool = await getPool();
+  const [rows] = await pool.query<mysql.RowDataPacket[]>(
+    `SELECT sensor_id, sensor_type, value, unit, raw_value, raw_unit, lat, lon,
+            measured_at, status, delta, object_key
        FROM measurements
-      WHERE sensor_id = $1 AND measured_at BETWEEN $2 AND $3
+      WHERE sensor_id = ? AND measured_at BETWEEN ? AND ?
       ORDER BY measured_at DESC
-      LIMIT $4`,
-    [sensorId, from, to, limit],
+      LIMIT ?`,
+    [sensorId, toMysqlTime(from), toMysqlTime(to), limit],
   );
-  return res.rows;
+  return rows.map(({ lat, lon, measured_at, ...rest }) => ({
+    ...rest,
+    location: { lat, lon },
+    measured_at: toIsoTime(measured_at),
+  }));
 };

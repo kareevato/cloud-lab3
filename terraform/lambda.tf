@@ -2,15 +2,23 @@ locals {
   dist = "${path.module}/../functions/dist"
 
   db_env = {
-    DB_HOST             = aws_db_instance.postgres.address
-    DB_PORT             = tostring(aws_db_instance.postgres.port)
-    DB_NAME             = aws_db_instance.postgres.db_name
-    DB_USER             = aws_db_instance.postgres.username
+    DB_HOST             = aws_db_instance.mysql.address
+    DB_PORT             = tostring(aws_db_instance.mysql.port)
+    DB_NAME             = aws_db_instance.mysql.db_name
+    DB_USER             = aws_db_instance.mysql.username
     DB_PASSWORD_PARAM   = aws_ssm_parameter.db_password.name
     NODE_EXTRA_CA_CERTS = "/var/runtime/ca-cert.pem"
   }
 
   functions = {
+    ingest = {
+      timeout = 5
+      vpc     = false
+      env = {
+        QUEUE_URL     = aws_sqs_queue.measurements.url
+        API_KEY_PARAM = aws_ssm_parameter.api_key.name
+      }
+    }
     processor = {
       timeout = 10
       vpc     = true
@@ -23,9 +31,10 @@ locals {
       timeout = 10
       vpc     = true
       env = merge(local.db_env, {
-        RAW_TABLE    = aws_dynamodb_table.raw.name
-        BUCKET       = aws_s3_bucket.camera.bucket
-        READ_URL_TTL = tostring(var.read_url_ttl)
+        RAW_TABLE     = aws_dynamodb_table.raw.name
+        BUCKET        = aws_s3_bucket.camera.bucket
+        READ_URL_TTL  = tostring(var.read_url_ttl)
+        API_KEY_PARAM = aws_ssm_parameter.api_key.name
       })
     }
     upload-url = {
@@ -34,6 +43,7 @@ locals {
       env = {
         BUCKET         = aws_s3_bucket.camera.bucket
         UPLOAD_URL_TTL = tostring(var.upload_url_ttl)
+        API_KEY_PARAM  = aws_ssm_parameter.api_key.name
       }
     }
   }

@@ -1,9 +1,9 @@
 output "api_url" {
-  value = aws_api_gateway_stage.v1.invoke_url
+  value = aws_apigatewayv2_stage.v1.invoke_url
 }
 
 output "ingest_url" {
-  value = "${aws_api_gateway_stage.v1.invoke_url}/ingest"
+  value = "${aws_apigatewayv2_stage.v1.invoke_url}/ingest"
 }
 
 output "api_key_command" {
@@ -27,7 +27,7 @@ output "camera_bucket" {
 }
 
 output "db_endpoint" {
-  value = aws_db_instance.postgres.address
+  value = aws_db_instance.mysql.address
 }
 
 output "function_names" {

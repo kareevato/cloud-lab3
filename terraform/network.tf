@@ -34,9 +34,9 @@ resource "aws_security_group" "lambda" {
   vpc_id      = aws_vpc.main.id
 
   egress {
-    description = "PostgreSQL inside VPC"
-    from_port   = 5432
-    to_port     = 5432
+    description = "MySQL inside VPC"
+    from_port   = 3306
+    to_port     = 3306
     protocol    = "tcp"
     cidr_blocks = [aws_vpc.main.cidr_block]
   }
@@ -73,16 +73,20 @@ resource "aws_security_group" "endpoints" {
 }
 
 resource "aws_security_group" "db" {
-  name        = "${local.name}-db"
-  description = "PostgreSQL: only from lab 3 Lambda functions"
+  name_prefix = "${local.name}-db-"
+  description = "MySQL: only from lab 3 Lambda functions"
   vpc_id      = aws_vpc.main.id
 
   ingress {
-    description     = "PostgreSQL from Lambda"
-    from_port       = 5432
-    to_port         = 5432
+    description     = "MySQL from Lambda"
+    from_port       = 3306
+    to_port         = 3306
     protocol        = "tcp"
     security_groups = [aws_security_group.lambda.id]
+  }
+
+  lifecycle {
+    create_before_destroy = true
   }
 }
 

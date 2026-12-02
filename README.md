@@ -1,10 +1,10 @@
 # Cloud Lab 3 — IoT-датчики на serverless
 
-Емулятор датчиків надсилає вимірювання через REST API у чергу SQS. Lambda-функція обробляє їх і зберігає
-в PostgreSQL (RDS) і DynamoDB. Окремий запит повертає історію датчика. Знімки камери лежать в S3.
+Емулятор датчиків надсилає вимірювання через HTTP API. Функція ingest кладе їх у чергу SQS, функція processor
+обробляє і зберігає в MySQL (RDS) і DynamoDB. Окремий запит повертає історію датчика. Знімки камери лежать в S3.
 Уся інфраструктура описана в Terraform, регіон eu-north-1.
 
-**Адреса приймача:** `https://05c1hebzei.execute-api.eu-north-1.amazonaws.com/v1/ingest`
+**Адреса приймача:** `https://mcfyi21iwa.execute-api.eu-north-1.amazonaws.com/v1/ingest`
 
 ## Структура
 

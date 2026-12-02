@@ -1,7 +1,7 @@
 import { build } from "esbuild";
 import { rmSync } from "node:fs";
 
-const functions = ["processor", "history", "upload-url"];
+const functions = ["ingest", "processor", "history", "upload-url"];
 
 rmSync("dist", { recursive: true, force: true });
 
@@ -16,7 +16,6 @@ await Promise.all(
       format: "esm",
       minify: false,
       sourcemap: false,
-      external: ["pg-native"],
       banner: { js: "import { createRequire } from 'module'; const require = createRequire(import.meta.url);" },
     }),
   ),

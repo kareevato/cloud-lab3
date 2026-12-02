@@ -30,6 +30,24 @@ data "aws_iam_policy_document" "fn" {
   }
 
   dynamic "statement" {
+    for_each = each.key == "ingest" ? [1] : []
+    content {
+      sid       = "SendToQueue"
+      actions   = ["sqs:SendMessage"]
+      resources = [aws_sqs_queue.measurements.arn]
+    }
+  }
+
+  dynamic "statement" {
+    for_each = contains(["ingest", "upload-url", "history"], each.key) ? [1] : []
+    content {
+      sid       = "ReadApiKey"
+      actions   = ["ssm:GetParameter"]
+      resources = [aws_ssm_parameter.api_key.arn]
+    }
+  }
+
+  dynamic "statement" {
     for_each = each.key == "processor" ? [1] : []
     content {
       sid       = "ConsumeQueue"
@@ -70,7 +88,7 @@ data "aws_iam_policy_document" "fn" {
     content {
       sid       = "PresignPut"
       actions   = ["s3:PutObject"]
-      resources = ["${aws_s3_bucket.camera.arn}/camera/*"]
+      resources = ["${aws_s3_bucket.camera.arn}/images/*"]
     }
   }
 
@@ -79,7 +97,7 @@ data "aws_iam_policy_document" "fn" {
     content {
       sid       = "ReadSnapshots"
       actions   = ["s3:GetObject"]
-      resources = ["${aws_s3_bucket.camera.arn}/camera/*"]
+      resources = ["${aws_s3_bucket.camera.arn}/images/*"]
     }
   }
 }
@@ -89,32 +107,4 @@ resource "aws_iam_role_policy" "fn" {
   name     = "permissions"
   role     = aws_iam_role.fn[each.key].id
   policy   = data.aws_iam_policy_document.fn[each.key].json
-}
-
-data "aws_iam_policy_document" "apigw_assume" {
-  statement {
-    actions = ["sts:AssumeRole"]
-    principals {
-      type        = "Service"
-      identifiers = ["apigateway.amazonaws.com"]
-    }
-  }
-}
-
-resource "aws_iam_role" "apigw_sqs" {
-  name               = "${local.name}-apigw-sqs"
-  assume_role_policy = data.aws_iam_policy_document.apigw_assume.json
-}
-
-resource "aws_iam_role_policy" "apigw_sqs" {
-  name = "send-to-queue"
-  role = aws_iam_role.apigw_sqs.id
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [{
-      Effect   = "Allow"
-      Action   = "sqs:SendMessage"
-      Resource = aws_sqs_queue.measurements.arn
-    }]
-  })
 }

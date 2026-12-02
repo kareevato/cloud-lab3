@@ -12,7 +12,7 @@ const BUCKET = process.env.BUCKET!;
 
 const getImageSize = async (m: Measurement) => {
   if (!m.object_key) throw new Error("camera message without object_key");
-  if (!m.object_key.startsWith(`camera/${m.sensor_id}/`)) {
+  if (!m.object_key.startsWith(`images/${m.sensor_id}/`)) {
     throw new Error(`object_key "${m.object_key}" does not belong to ${m.sensor_id}`);
   }
   const head = await s3.send(new HeadObjectCommand({ Bucket: BUCKET, Key: m.object_key }));

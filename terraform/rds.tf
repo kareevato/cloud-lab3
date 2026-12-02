@@ -2,10 +2,11 @@ resource "aws_db_subnet_group" "db" {
   name       = "${local.name}-db-private"
   subnet_ids = aws_subnet.private[*].id
 }
-resource "aws_db_instance" "postgres" {
+
+resource "aws_db_instance" "mysql" {
   identifier             = "${local.name}-db"
-  engine                 = "postgres"
-  engine_version         = "17"
+  engine                 = "mysql"
+  engine_version         = "8.4"
   instance_class         = "db.t4g.micro"
   allocated_storage      = 20
   storage_encrypted      = true

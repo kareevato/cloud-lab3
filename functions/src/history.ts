@@ -1,9 +1,10 @@
-import type { APIGatewayProxyEvent, APIGatewayProxyResult } from "aws-lambda";
+import type { APIGatewayProxyEventV2, APIGatewayProxyStructuredResultV2 } from "aws-lambda";
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { DynamoDBDocumentClient, QueryCommand } from "@aws-sdk/lib-dynamodb";
 import { GetObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { history } from "./db.js";
+import { hasValidKey, json } from "./http.js";
 
 const dynamo = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 const s3 = new S3Client({});
@@ -11,12 +12,6 @@ const RAW_TABLE = process.env.RAW_TABLE!;
 const BUCKET = process.env.BUCKET!;
 const READ_URL_TTL = Number(process.env.READ_URL_TTL ?? 600);
 const MAX_LIMIT = 1000;
-
-const json = (statusCode: number, body: unknown): APIGatewayProxyResult => ({
-  statusCode,
-  headers: { "content-type": "application/json; charset=utf-8" },
-  body: JSON.stringify(body),
-});
 
 const parseTime = (value: string | undefined, fallback: Date): Date => {
   if (value === undefined) return fallback;
@@ -39,7 +34,9 @@ const fromDynamo = async (sensorId: string, from: string, to: string, limit: num
   return res.Items ?? [];
 };
 
-export const handler = async (event: APIGatewayProxyEvent): Promise<APIGatewayProxyResult> => {
+export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGatewayProxyStructuredResultV2> => {
+  if (!(await hasValidKey(event))) return json(403, { message: "Forbidden" });
+
   const sensorId = event.pathParameters?.sensor_id ?? "";
   const qs = event.queryStringParameters ?? {};
   let from: Date, to: Date;

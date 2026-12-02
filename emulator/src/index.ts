@@ -83,10 +83,20 @@ const post = async (path: string, body: unknown) =>
     signal: AbortSignal.timeout(10_000),
   });
 
+// 429 and 5xx are temporary (for example, Lambda is still starting), so the sensor retries up to 2 times.
+const postWithRetry = async (path: string, body: unknown) => {
+  for (let attempt = 1; ; attempt++) {
+    const res = await post(path, body);
+    if ((res.status !== 429 && res.status < 500) || attempt === 3) return res;
+    await res.arrayBuffer();
+    await new Promise((r) => setTimeout(r, 200 * attempt));
+  }
+};
+
 const send = async (s: Sensor, body: unknown): Promise<void> => {
   const st = statsFor(s.id);
   try {
-    const res = await post("/ingest", body);
+    const res = await postWithRetry("/ingest", body);
     if (res.status === 202) {
       st.sent++;
       await res.arrayBuffer();
@@ -149,7 +159,7 @@ const snapshot = async (s: Sensor): Promise<void> => {
   const st = statsFor(s.id);
   try {
     const image = makePng();
-    const res = await post("/uploads", { sensor_id: s.id, content_type: "image/png" });
+    const res = await postWithRetry("/uploads", { sensor_id: s.id, content_type: "image/png" });
     if (!res.ok) throw new Error(`upload-url HTTP ${res.status}`);
     const { upload_url, object_key } = (await res.json()) as { upload_url: string; object_key: string };
     const put = await fetch(upload_url, { method: "PUT", headers: { "content-type": "image/png" }, body: new Uint8Array(image) });

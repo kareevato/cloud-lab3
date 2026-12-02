@@ -9,7 +9,7 @@ sequenceDiagram
     participant C as Камера
     participant U as λ upload-url
     participant S as S3
-    participant A as API Gateway + SQS
+    participant A as λ ingest + SQS
     participant P as λ processor
     C->>U: POST /uploads
     U-->>C: посилання для завантаження + object_key
@@ -19,7 +19,7 @@ sequenceDiagram
     P->>S: чи є файл і який розмір
 ```
 
-1. Камера просить у функції upload-url посилання. Функція перевіряє назву камери, вигадує шлях до файлу camera/{sensor_id}/{дата}/{час}-{випадковий суфікс}.png і повертає підписане посилання, яке діє 5 хвилин.
+1. Камера просить у функції upload-url посилання. Функція перевіряє назву камери, вигадує шлях до файлу images/{sensor_id}/{дата}/{час}-{випадковий суфікс}.png і повертає підписане посилання, яке діє 5 хвилин.
 2. Камера завантажує знімок за цим посиланням напряму в S3.
 3. Тільки після цього камера шле звичайне повідомлення на /ingest з полем object_key.
 4. Processor перевіряє, що файл лежить у папці саме цієї камери, справді є в S3 і не більший за 1 МБ, і записує в базу шлях і розмір.
@@ -30,8 +30,8 @@ sequenceDiagram
 Час, розмір, статус, шлях і чи є image_url:
 
 ```
-2026-12-01T18:26:42.785Z  464960  ok  camera/cam-lviv-01/2026-12-01/182642-906b0fd4.png  True
-2026-12-01T18:26:26.699Z  461706  ok  camera/cam-lviv-01/2026-12-01/182626-612eabb2.png  True
+2026-12-02T22:06:14.321Z  461837  ok  images/cam-lviv-01/2026-12-02/220613-941e4baa.png  True
+2026-12-02T22:05:58.660Z  461293  ok  images/cam-lviv-01/2026-12-02/220558-7b20b28d.png  True
 ```
 
 Знімок, відкритий за image_url:
@@ -41,10 +41,10 @@ sequenceDiagram
 Знімки в бакеті:
 
 ```
-$ aws s3 ls s3://$BUCKET/camera/cam-lviv-01/ --recursive --human-readable | tail -3
-451.5 KiB  camera/cam-lviv-01/2026-12-01/182610-638e8054.png
-450.9 KiB  camera/cam-lviv-01/2026-12-01/182626-612eabb2.png
-454.1 KiB  camera/cam-lviv-01/2026-12-01/182642-906b0fd4.png
+$ aws s3 ls s3://$BUCKET/images/cam-lviv-01/ --recursive --human-readable | tail -3
+450.9 KiB  images/cam-lviv-01/2026-12-02/220542-5a552680.png
+450.5 KiB  images/cam-lviv-01/2026-12-02/220558-7b20b28d.png
+451.0 KiB  images/cam-lviv-01/2026-12-02/220613-941e4baa.png
 ```
 
 Публічний доступ до бакета повністю заблоковано, файли зашифровані, а старші за 7 днів видаляються автоматично.

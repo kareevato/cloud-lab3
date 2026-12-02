@@ -34,10 +34,10 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "camera" {
 resource "aws_s3_bucket_lifecycle_configuration" "camera" {
   bucket = aws_s3_bucket.camera.id
   rule {
-    id     = "expire-snapshots"
+    id     = "expire-images"
     status = "Enabled"
     filter {
-      prefix = "camera/"
+      prefix = "images/"
     }
     expiration {
       days = 7
