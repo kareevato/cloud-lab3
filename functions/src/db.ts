@@ -24,7 +24,6 @@ CREATE TABLE IF NOT EXISTS measurements (
   KEY measurements_type_status_idx (sensor_type, status, measured_at)
 )`;
 
-// Connect once per Lambda container: read the password from SSM, create the table if it is missing.
 const connect = async () => {
   const res = await ssm.send(new GetParameterCommand({ Name: process.env.DB_PASSWORD_PARAM, WithDecryption: true }));
   const pool = mysql.createPool({
@@ -52,7 +51,6 @@ const getPool = () => {
   return ready;
 };
 
-// MySQL DATETIME has no time zone: we always store UTC as "2026-12-01 10:00:00.000".
 const toMysqlTime = (iso: string) => iso.slice(0, 23).replace("T", " ");
 const toIsoTime = (value: string) => `${value.replace(" ", "T")}Z`;
 
@@ -81,7 +79,6 @@ export const previousValue = async (sensorId: string, before: string): Promise<n
   return rows[0]?.value ?? null;
 };
 
-// Returns false when this sensor already has a row with the same measured_at (duplicate message).
 export const insertMeasurement = async (row: Row): Promise<boolean> => {
   const pool = await getPool();
   try {

@@ -83,7 +83,6 @@ const post = async (path: string, body: unknown) =>
     signal: AbortSignal.timeout(10_000),
   });
 
-// 429 and 5xx are temporary (for example, Lambda is still starting), so the sensor retries up to 2 times.
 const postWithRetry = async (path: string, body: unknown) => {
   for (let attempt = 1; ; attempt++) {
     const res = await post(path, body);

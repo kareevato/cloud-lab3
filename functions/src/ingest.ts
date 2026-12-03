@@ -12,7 +12,6 @@ const UTC_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?(Z|\+00:00)$/;
 
 const isNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 
-// Checks the message shape only. Units and value ranges are checked later by the processor.
 const validate = (m: Record<string, any>): string[] => {
   const errors: string[] = [];
   for (const key of Object.keys(m)) {
