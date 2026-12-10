@@ -16,11 +16,16 @@ scripts/      розгортання і перевірка
 docs/         документація, docs/public — скріни з консолі AWS
 ```
 
-## Документація
+## Завдання
 
-- [ARCHITECTURE.md](docs/ARCHITECTURE.md) — схема і компоненти
-- [INGEST.md](docs/INGEST.md) — приймання даних
-- [PROCESSING.md](docs/PROCESSING.md) — обробка
-- [DATA.md](docs/DATA.md) — база і історія
-- [DLQ.md](docs/DLQ.md), [NOSQL.md](docs/NOSQL.md), [BLOB.md](docs/BLOB.md) — бонусні завдання
-- [PRICE.md](docs/PRICE.md) — вартість
+| Завдання | Де в коді | Документ |
+|---|---|---|
+| 1. Емулятор датчиків | `emulator/src/index.ts`, `emulator/Dockerfile` | — |
+| 2. Приймання в чергу | `functions/src/ingest.ts`, `functions/src/http.ts`, `terraform/api.tf`, `terraform/sqs.tf` | [INGEST.md](docs/INGEST.md) |
+| 3. Функції обробки | `functions/src/processor.ts`, `functions/src/rules.ts`, `terraform/lambda.tf` | [PROCESSING.md](docs/PROCESSING.md) |
+| 4. Збереження та історія | `functions/src/db.ts`, `functions/src/history.ts`, `terraform/rds.tf` | [DATA.md](docs/DATA.md) |
+| 5. DLQ (бонус) | `terraform/sqs.tf`, `scripts/dlq-demo.sh` | [DLQ.md](docs/DLQ.md) |
+| 6. NoSQL (бонус) | `terraform/dynamodb.tf`, `functions/src/history.ts` | [NOSQL.md](docs/NOSQL.md) |
+| 7. Знімки в S3 (бонус) | `functions/src/upload-url.ts`, `terraform/s3.tf` | [BLOB.md](docs/BLOB.md) |
+| Архітектура | — | [ARCHITECTURE.md](docs/ARCHITECTURE.md) |
+| Вартість | — | [PRICE.md](docs/PRICE.md) |
