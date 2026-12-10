@@ -38,7 +38,7 @@ MySQL 8.4 в Amazon RDS, найменший сервер db.t4g.micro з дис�
 
 ## Читання історії
 
-```
+```http
 GET /sensors/{sensor_id}/history?from=...&to=...&limit=...
 ```
 
@@ -50,7 +50,7 @@ GET /sensors/{sensor_id}/history?from=...&to=...&limit=...
 
 Приклад запиту:
 
-```
+```bash
 curl -H "x-api-key: $API_KEY" \
   "$API_URL/sensors/temp-lviv-01/history?from=2026-12-02T22:30:00Z&to=2026-12-02T23:00:00Z&limit=2"
 ```

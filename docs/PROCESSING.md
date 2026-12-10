@@ -51,7 +51,7 @@ flowchart LR
 
 Емулятор працював 60 секунд:
 
-```
+```text
 done: sent=2661 errors=0 (temp-lviv-01=1200/0 hum-lviv-01=857/0 light-lviv-01=600/0 cam-lviv-01=4/0)
 ```
 
@@ -63,7 +63,7 @@ SQS може доставити одне повідомлення двічі. Т
 
 Перевірка: одне й те саме повідомлення надіслала двічі. В історії один запис, а в журналі:
 
-```
+```text
 INFO  {"batch":1,"inserted":0,"duplicates":1,"failed":0}
 ```
 
@@ -75,13 +75,13 @@ INFO  {"batch":1,"inserted":0,"duplicates":1,"failed":0}
 
 Журнали функції лежать у CloudWatch Logs і зберігаються 7 днів. Подивитися їх:
 
-```
+```bash
 aws logs tail /aws/lambda/cloud-lab3-processor --since 10m --format short
 ```
 
 Після кожної пачки функція пише підсумок, для кожної аномалії — попередження, для кожної помилки — ідентифікатор повідомлення і номер спроби:
 
-```
+```text
 INFO   {"batch":10,"inserted":10,"duplicates":0,"failed":0}
 WARN   anomaly hum-lviv-01: 87.91%, delta=11.81
 WARN   anomaly light-lviv-01: 1357lx, delta=490.24

@@ -8,7 +8,7 @@
 
 ## Структура
 
-```
+```text
 emulator/     емулятор датчиків (TypeScript) + Dockerfile
 functions/    Lambda-функції (TypeScript)
 terraform/    інфраструктура

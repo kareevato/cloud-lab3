@@ -34,7 +34,7 @@ MySQL (RDS) зберігає оброблені дані, DynamoDB — сирі,
 
 Функції в AWS:
 
-```
+```console
 $ aws lambda list-functions --query "Functions[?starts_with(FunctionName, 'cloud-lab3')].FunctionName"
 cloud-lab3-history
 cloud-lab3-ingest

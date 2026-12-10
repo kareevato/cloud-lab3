@@ -14,7 +14,7 @@
 
 Історію можна читати і з DynamoDB, якщо додати до запиту source=dynamodb:
 
-```
+```console
 $ curl -H "x-api-key: $API_KEY" "$API_URL/sensors/temp-lviv-01/history?limit=2&source=dynamodb"
 2026-12-01T18:26:54.065Z  4.21 °C  received_at 2026-12-01T18:26:54.110Z
 2026-12-01T18:26:54.015Z  4 °C     received_at 2026-12-01T18:26:54.067Z

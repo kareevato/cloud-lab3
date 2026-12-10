@@ -2,7 +2,19 @@
 
 ## Налаштування
 
-У основної черги cloud-lab3-measurements є правило: після 3 невдалих спроб повідомлення само переходить у чергу cloud-lab3-measurements-dlq. Там воно лежить 14 днів. Між спробами повідомлення невидиме 60 секунд, тому весь шлях до DLQ займає 3–4 хвилини. Налаштовано в terraform/sqs.tf.
+У основної черги cloud-lab3-measurements є правило: після 3 невдалих спроб повідомлення само переходить у чергу cloud-lab3-measurements-dlq. Там воно лежить 14 днів. Між спробами повідомлення невидиме 60 секунд, тому весь шлях до DLQ займає 3–4 хвилини. Налаштовано в terraform/sqs.tf:
+
+```hcl
+resource "aws_sqs_queue" "measurements" {
+  name                       = "${local.name}-measurements"
+  visibility_timeout_seconds = 60
+
+  redrive_policy = jsonencode({
+    deadLetterTargetArn = aws_sqs_queue.dlq.arn
+    maxReceiveCount     = var.max_receive_count   # 3
+  })
+}
+```
 
 Processor повертає в чергу тільки ті повідомлення з пачки, які не вдалося обробити. Решта пачки зберігається і видаляється з черги.
 
@@ -14,7 +26,7 @@ Processor повертає в чергу тільки ті повідомлен�
 
 Скрипт scripts/dlq-demo.sh надсилає температуру з одиницею parsec. Приймач її пропускає, бо одиниця — це просто рядок, а обробник не знає, як перевести parsec у °C, і падає.
 
-```
+```console
 $ ./scripts/dlq-demo.sh
 1) Надсилаю температуру з одиницею parsec (приймач пропускає, обробник не знає такої одиниці):
 {"message_id": "ee12c41e-a05b-4a80-b714-cba3036a41bd"}
@@ -24,7 +36,7 @@ $ ./scripts/dlq-demo.sh
 
 У журналі processor три спроби з інтервалом у хвилину:
 
-```
+```text
 18:27:54  ERROR  failed ee12c41e-... (attempt 1): unknown temperature unit "parsec"
 18:28:55  ERROR  failed ee12c41e-... (attempt 2): unknown temperature unit "parsec"
 18:29:55  ERROR  failed ee12c41e-... (attempt 3): unknown temperature unit "parsec"
@@ -34,7 +46,7 @@ $ ./scripts/dlq-demo.sh
 
 Подивитися, що лежить у DLQ:
 
-```
+```bash
 aws sqs receive-message --queue-url $DLQ_URL --max-number-of-messages 10
 ```
 

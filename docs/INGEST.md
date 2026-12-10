@@ -30,7 +30,7 @@
 
 ## Приклад запиту
 
-```
+```bash
 curl -X POST "$API_URL/ingest" \
   -H "x-api-key: $API_KEY" \
   -H "Content-Type: application/json" \
@@ -40,7 +40,7 @@ curl -X POST "$API_URL/ingest" \
 
 Відповідь:
 
-```
+```text
 {"message_id":"91ea572a-a491-4acb-8f4a-c547e963e147"}   202
 ```
 
@@ -59,19 +59,19 @@ curl -X POST "$API_URL/ingest" \
 
 1. Правильне повідомлення приймається, у відповідь приходить ідентифікатор повідомлення в черзі:
 
-```
+```text
 {"message_id":"4e11aeb5-91b8-4bb9-b800-24162ae47963"}   202
 ```
 
 2. Невідомий тип датчика не проходить, у відповіді видно, що саме не так:
 
-```
+```text
 {"errors":["sensor_type must be one of temperature, humidity, illuminance, camera"]}   400
 ```
 
 3. Без правильного ключа:
 
-```
+```text
 {"message":"Forbidden"}   403
 ```
 
@@ -93,7 +93,7 @@ HTTP API — простіший і дешевший вид API Gateway: $1 за 
 
 Без ключа API запит не приймається. Ключ генерує Terraform і зберігає в SSM, отримати його можна так:
 
-```
+```bash
 source scripts/env.sh
 ```
 
@@ -107,6 +107,6 @@ source scripts/env.sh
 
 Тому емулятор, як і справжній датчик, при 429 або 5xx чекає трохи і повторює запит (до двох разів). Перевірка за хвилину роботи:
 
-```
+```text
 done: sent=2661 errors=0 (temp-lviv-01=1200/0 hum-lviv-01=857/0 light-lviv-01=600/0 cam-lviv-01=4/0)
 ```

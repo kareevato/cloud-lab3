@@ -29,7 +29,7 @@ sequenceDiagram
 
 Час, розмір, статус, шлях і чи є image_url:
 
-```
+```text
 2026-12-02T22:06:14.321Z  461837  ok  images/cam-lviv-01/2026-12-02/220613-941e4baa.png  True
 2026-12-02T22:05:58.660Z  461293  ok  images/cam-lviv-01/2026-12-02/220558-7b20b28d.png  True
 ```
@@ -40,7 +40,7 @@ sequenceDiagram
 
 Знімки в бакеті:
 
-```
+```console
 $ aws s3 ls s3://$BUCKET/images/cam-lviv-01/ --recursive --human-readable | tail -3
 450.9 KiB  images/cam-lviv-01/2026-12-02/220542-5a552680.png
 450.5 KiB  images/cam-lviv-01/2026-12-02/220558-7b20b28d.png
@@ -71,7 +71,7 @@ $ aws s3 ls s3://$BUCKET/images/cam-lviv-01/ --recursive --human-readable | tail
 
 Коли час минає, S3 відповідає помилкою:
 
-```
+```xml
 <Code>AccessDenied</Code>
 <Message>Request has expired</Message>
 ```
